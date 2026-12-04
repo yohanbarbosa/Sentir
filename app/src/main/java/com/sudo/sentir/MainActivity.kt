@@ -15,6 +15,7 @@ import com.sudo.sentir.ui.cierre.CierreScreen
 import com.sudo.sentir.ui.detalleSolicitud.DetalleSolicitudScreen
 import com.sudo.sentir.ui.solicitudes.solicitudes
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sudo.sentir.ui.mapa.MapaEmergenciasScreen
 import com.sudo.sentir.ui.solicitudes.SolicitudesViewModel
 
 class MainActivity : ComponentActivity() {
@@ -25,13 +26,31 @@ class MainActivity : ComponentActivity() {
                 val nav = rememberNavController()
                 val vm: SolicitudesViewModel = viewModel()
 
+                val irA: (Int) -> Unit = { index ->
+                    val ruta = when (index) {
+                        0 -> "lista"
+                        1 -> "mapa"
+                        else -> null   // Navegación y Personas aún no tienen ruta propia
+                    }
+                    ruta?.let {
+                        nav.navigate(it) {
+                            popUpTo("lista")
+                            launchSingleTop = true
+                        }
+                    }
+                }
+
                 NavHost(navController = nav, startDestination = "lista") {
 
                     composable("lista") {
                         SolicitudesScreen(
                             onVerDetalle = { nav.navigate("detalle/$it") },
-                            onTabSelected = { /* ... */ }
+                            onTabSelected = irA
                         )
+                    }
+
+                    composable("mapa") {
+                        MapaEmergenciasScreen(onTabSelected = irA)
                     }
 
                     composable("detalle/{codigo}") { entry ->
