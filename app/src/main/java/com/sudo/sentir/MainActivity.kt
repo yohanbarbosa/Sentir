@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import com.sudo.sentir.ui.solicitudes.SolicitudesScreen
 import androidx.compose.runtime.getValue
@@ -68,8 +69,10 @@ class MainActivity : ComponentActivity() {
                         DetalleSolicitudScreen(
                             s = s,
                             onBack = { nav.popBackStack() },
-                            onActualizar = { nav.navigate("personas/${s.codigo}") },
-                            onTrazarRuta = { nav.navigate("navegacion/${s.codigo}") }
+                            onTrazarRuta = {
+                                vm.marcarEnProceso(s.codigo)
+                                nav.navigate("navegacion/${s.codigo}")
+                            }
                         )
                     }
 
@@ -79,7 +82,7 @@ class MainActivity : ComponentActivity() {
                         NavegacionScreen(
                             s = s,
                             onArribo = {
-                                vm.marcarArribo(codigo)          // PATCH estado → EN_PROCESO
+                                vm.marcarEnProceso(codigo)        // PATCH estado → EN_PROCESO
                                 nav.navigate("personas/$codigo")
                             },
                             onTabSelected = irA
@@ -89,12 +92,21 @@ class MainActivity : ComponentActivity() {
                     composable("personas/{codigo}") { entry ->
                         val codigo = entry.arguments?.getString("codigo") ?: return@composable
                         val s = ui.lista.firstOrNull { it.codigo == codigo } ?: return@composable
+
+                        LaunchedEffect(codigo) { vm.cargarPersonas(codigo) }
+
                         PersonasScreen(
                             codigoSolicitud = codigo,
                             personas = vm.personasDe(s),
+                            cargando = vm.cargandoPersonas,
+                            error = vm.errorPersonas,
+                            ocupado = vm.ocupado,
+                            onReintentar = { vm.cargarPersonas(codigo) },
                             onGuardar = { persona -> vm.guardar(codigo, persona) },
                             onFinalizar = {
-                                nav.navigate("cierre/$codigo") { popUpTo("lista") }
+                                vm.finalizar(codigo) {
+                                    nav.navigate("cierre/$codigo") { popUpTo("lista") }
+                                }
                             }
                         )
                     }

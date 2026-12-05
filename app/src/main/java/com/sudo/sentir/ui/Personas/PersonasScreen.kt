@@ -39,7 +39,7 @@ enum class EstadoPersona(
 }
 
 data class Persona(
-    val id: Int,
+    val id: String,
     val nombre: String,
     val detalle: String,
     val estado: EstadoPersona,
@@ -51,15 +51,20 @@ data class Persona(
 fun PersonasScreen(
     codigoSolicitud: String,
     personas: List<Persona>,
+    cargando: Boolean,
+    error: String?,
+    ocupado: Boolean,
+    onReintentar: () -> Unit,
     onGuardar: (Persona) -> Unit,
     onFinalizar: () -> Unit,
     onTabSelected: (Int) -> Unit = {}
 ) {
     var seleccionada by remember { mutableIntStateOf(0) }
+    val actual = personas.getOrNull(seleccionada)
 
-    var estadoSel by remember(seleccionada) { mutableStateOf(personas[seleccionada].estado) }
-    var observacion by remember(seleccionada) { mutableStateOf(personas[seleccionada].observacion) }
-    // ... el resto igual
+    var estadoSel by remember(seleccionada, actual) { mutableStateOf(actual?.estado ?: EstadoPersona.HERIDA) }
+    var observacion by remember(seleccionada, actual) { mutableStateOf(actual?.observacion ?: "") }
+
     Scaffold(
         containerColor = Color(0xFFF8FAFC),
         topBar = {
@@ -71,100 +76,105 @@ fun PersonasScreen(
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    "👤 Registro de Afectados",
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Text("👤 Registro de Afectados", color = Color.White,
+                    fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         },
         bottomBar = { BarraNavegacion(seleccionado = 3, onSelect = onTabSelected) }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .padding(16.dp)
-        ) {
+
+        if (personas.isEmpty()) {
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                Modifier.padding(padding).fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Seccion("SELECCIONAR PERSONA (#$codigoSolicitud)")
-
-                personas.forEachIndexed { i, p ->
-                    TarjetaPersona(
-                        persona = p,
-                        seleccionada = i == seleccionada,
-                        onClick = { seleccionada = i }
-                    )
+                if (cargando) {
+                    CircularProgressIndicator()
+                } else {
+                    Text(error ?: "Sin personas registradas", color = Texto)
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = onReintentar) { Text("Reintentar") }
                 }
+            }
+        } else {
+            Column(
+                modifier = Modifier.padding(padding).fillMaxSize().padding(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Seccion("SELECCIONAR PERSONA (#$codigoSolicitud)")
 
-                Spacer(Modifier.height(4.dp))
-                Seccion("CAMBIAR ESTADO SELECCIONADO:")
+                    personas.forEachIndexed { i, p ->
+                        TarjetaPersona(
+                            persona = p,
+                            seleccionada = i == seleccionada,
+                            onClick = { seleccionada = i }
+                        )
+                    }
 
-                val opciones = EstadoPersona.entries
-                opciones.chunked(2).forEach { fila ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        fila.forEach { e ->
-                            BotonEstado(
-                                estado = e,
-                                activo = e == estadoSel,
-                                onClick = { estadoSel = e },
-                                modifier = Modifier.weight(1f)
-                            )
+                    Spacer(Modifier.height(4.dp))
+                    Seccion("CAMBIAR ESTADO SELECCIONADO:")
+
+                    EstadoPersona.entries.chunked(2).forEach { fila ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            fila.forEach { e ->
+                                BotonEstado(
+                                    estado = e,
+                                    activo = e == estadoSel,
+                                    onClick = { estadoSel = e },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
+                    }
+
+                    TarjetaBlanca {
+                        Etiqueta("OBSERVACIÓN TÉCNICA")
+                        BasicTextField(
+                            value = observacion,
+                            onValueChange = { observacion = it },
+                            textStyle = TextStyle(fontSize = 13.sp, color = Color(0xFF0F172A)),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        )
                     }
                 }
 
-                // Observación técnica
-                TarjetaBlanca() {
-                    Etiqueta("OBSERVACIÓN TÉCNICA")
-                    BasicTextField(
-                        value = observacion,
-                        onValueChange = { observacion = it },
-                        textStyle = TextStyle(fontSize = 13.sp, color = Color(0xFF0F172A)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                    )
+                if (error != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(error, color = Color(0xFFC62828), fontSize = 12.sp)
                 }
-            }
 
-            Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(10.dp))
 
-            Button(
-                onClick = {
-                    onGuardar(
-                        personas[seleccionada].copy(
-                            estado = estadoSel,
-                            observacion = observacion
-                        )
-                    )
-                },
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Guardar Estado de Persona", fontWeight = FontWeight.Bold)
-            }
+                Button(
+                    onClick = {
+                        actual?.let { onGuardar(it.copy(estado = estadoSel, observacion = observacion)) }
+                    },
+                    enabled = !ocupado && actual != null,
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (ocupado) "Procesando…" else "Guardar Estado de Persona", fontWeight = FontWeight.Bold)
+                }
 
-            Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(8.dp))
 
-            OutlinedButton(
-                onClick = onFinalizar,
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Finalizar asistencia", fontWeight = FontWeight.Bold)
+                OutlinedButton(
+                    onClick = onFinalizar,
+                    enabled = !ocupado,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Finalizar asistencia", fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
 }
-
 // ---------- Componentes ----------
 @Composable
 fun TarjetaPersona(persona: Persona, seleccionada: Boolean, onClick: () -> Unit) {
