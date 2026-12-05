@@ -116,7 +116,7 @@ fun DetalleSolicitudScreen( s: Solicitud, onBack: () -> Unit, onActualizar: () -
             ) {
                 Etiqueta("TIPO DE EMERGENCIA", s.prioridad.fg)
                 Text(
-                    "${s.tipo} / Atrapado en Estructura",
+                    if (s.subtipo.isNotBlank()) "${s.tipo} / ${s.subtipo}" else s.tipo,
                     color = Color(0xFF7F1D1D),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold
@@ -149,7 +149,7 @@ fun DetalleSolicitudScreen( s: Solicitud, onBack: () -> Unit, onActualizar: () -
             // Ubicación
             TarjetaBlanca {
                 Etiqueta("UBICACIÓN EXACTA")
-                Text("${s.direccion}, Sector Norte", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+                Text(if (s.sector.isNotBlank()) "${s.direccion}, ${s.sector}" else s.direccion, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
                 Text("Coordenadas: ${s.coordenadas}", fontSize = 11.sp, color = TextoSuave)
             }
         }

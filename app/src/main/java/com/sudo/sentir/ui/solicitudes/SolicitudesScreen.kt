@@ -42,7 +42,9 @@ data class Solicitud(
     val prioridad: Prioridad,
     val estado: String,
     val descripcion: String = "",
-    val coordenadas: String = ""
+    val coordenadas: String = "",
+    val subtipo: String = "",
+    val sector: String = ""
 )
 
 // Pública (sin private) para que el NavHost y PantallaDetalle puedan usarla
