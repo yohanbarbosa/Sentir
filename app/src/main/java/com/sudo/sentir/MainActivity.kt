@@ -4,7 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.collectAsState
 import com.sudo.sentir.ui.solicitudes.SolicitudesScreen
+import androidx.compose.runtime.getValue
 
 
 import androidx.navigation.compose.NavHost
@@ -13,7 +15,6 @@ import androidx.navigation.compose.rememberNavController
 import com.sudo.sentir.ui.Personas.PersonasScreen
 import com.sudo.sentir.ui.cierre.CierreScreen
 import com.sudo.sentir.ui.detalleSolicitud.DetalleSolicitudScreen
-import com.sudo.sentir.ui.solicitudes.solicitudes
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sudo.sentir.ui.mapa.MapaEmergenciasScreen
 import com.sudo.sentir.ui.navegacion.NavegacionScreen
@@ -26,6 +27,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 val nav = rememberNavController()
                 val vm: SolicitudesViewModel = viewModel()
+                val ui by vm.ui.collectAsState()
 
                 val irA: (Int) -> Unit = { index ->
                     val ruta = when (index) {
@@ -45,21 +47,24 @@ class MainActivity : ComponentActivity() {
 
                     composable("lista") {
                         SolicitudesScreen(
+                            ui = ui,
                             onVerDetalle = { nav.navigate("detalle/$it") },
+                            onReintentar = vm::cargar,
                             onTabSelected = irA
                         )
                     }
 
                     composable("mapa") {
                         MapaEmergenciasScreen(
-                            onSolicitudClick = { codigo -> nav.navigate("detalle/$codigo") },
+                            lista = ui.lista,
+                            onSolicitudClick = { nav.navigate("detalle/$it") },
                             onTabSelected = irA
                         )
                     }
 
                     composable("detalle/{codigo}") { entry ->
                         val codigo = entry.arguments?.getString("codigo")
-                        val s = solicitudes.first { it.codigo == codigo }
+                        val s = ui.lista.firstOrNull { it.codigo == codigo } ?: return@composable
                         DetalleSolicitudScreen(
                             s = s,
                             onBack = { nav.popBackStack() },
@@ -69,18 +74,21 @@ class MainActivity : ComponentActivity() {
                     }
 
                     composable("navegacion/{codigo}") { entry ->
-                        val codigo = entry.arguments?.getString("codigo")!!
-                        val s = solicitudes.first { it.codigo == codigo }
+                        val codigo = entry.arguments?.getString("codigo") ?: return@composable
+                        val s = ui.lista.firstOrNull { it.codigo == codigo } ?: return@composable
                         NavegacionScreen(
                             s = s,
-                            onArribo = { nav.navigate("personas/$codigo") },
+                            onArribo = {
+                                vm.marcarArribo(codigo)          // PATCH estado → EN_PROCESO
+                                nav.navigate("personas/$codigo")
+                            },
                             onTabSelected = irA
                         )
                     }
 
                     composable("personas/{codigo}") { entry ->
-                        val codigo = entry.arguments?.getString("codigo")!!
-                        val s = solicitudes.first { it.codigo == codigo }
+                        val codigo = entry.arguments?.getString("codigo") ?: return@composable
+                        val s = ui.lista.firstOrNull { it.codigo == codigo } ?: return@composable
                         PersonasScreen(
                             codigoSolicitud = codigo,
                             personas = vm.personasDe(s),
@@ -92,8 +100,8 @@ class MainActivity : ComponentActivity() {
                     }
 
                     composable("cierre/{codigo}") { entry ->
-                        val codigo = entry.arguments?.getString("codigo")!!
-                        val s = solicitudes.first { it.codigo == codigo }
+                        val codigo = entry.arguments?.getString("codigo") ?: return@composable
+                        val s = ui.lista.firstOrNull { it.codigo == codigo } ?: return@composable
                         CierreScreen(
                             codigoSolicitud = codigo,
                             personas = vm.personasDe(s),

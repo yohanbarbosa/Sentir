@@ -72,43 +72,60 @@ val solicitudes = listOf(
 
 @Composable
 fun SolicitudesScreen(
+    ui: SolicitudesUi,
     onVerDetalle: (String) -> Unit,
+    onReintentar: () -> Unit,
     onTabSelected: (Int) -> Unit = {}
 ) {
-
-
-    var tab by remember { mutableIntStateOf(0) }
-
     Scaffold(
         bottomBar = { BarraNavegacion(0) { onTabSelected(it) } },
         containerColor = Fondo,
-        topBar = { Header() },
+        topBar = { Header(criticas = ui.resumen.critica) },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            item {
-                Seccion("RESUMEN DE PRIORIDADES")
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Resumen("04", "CRÍTICA", Prioridad.CRITICA, Modifier.weight(1f))
-                    Resumen("09", "ALTA", Prioridad.ALTA, Modifier.weight(1f))
-                    Resumen("15", "MEDIA", Prioridad.MEDIA, Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(10.dp))
-                Seccion("SOLICITUDES DE ASISTENCIA")
+        when {
+            // Primera carga
+            ui.cargando && ui.lista.isEmpty() -> Box(
+                Modifier.padding(padding).fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) { CircularProgressIndicator() }
+
+            // Error sin datos que mostrar
+            ui.error != null && ui.lista.isEmpty() -> Column(
+                Modifier.padding(padding).fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(ui.error, color = Texto)
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = onReintentar) { Text("Reintentar") }
             }
-            items(solicitudes) { s ->
-                ItemSolicitud(s, onClick = { onVerDetalle(s.codigo) })
+
+            else -> LazyColumn(
+                modifier = Modifier.padding(padding).fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item {
+                    Seccion("RESUMEN DE PRIORIDADES")
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Resumen(ui.resumen.critica.toString().padStart(2, '0'), "CRÍTICA", Prioridad.CRITICA, Modifier.weight(1f))
+                        Resumen(ui.resumen.alta.toString().padStart(2, '0'), "ALTA", Prioridad.ALTA, Modifier.weight(1f))
+                        Resumen(ui.resumen.media.toString().padStart(2, '0'), "MEDIA", Prioridad.MEDIA, Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Seccion("SOLICITUDES DE ASISTENCIA")
+                }
+                items(ui.lista, key = { it.codigo }) { s ->
+                    ItemSolicitud(s, onClick = { onVerDetalle(s.codigo) })
+                }
             }
         }
     }
 }
 
 @Composable
-fun Header() {
+fun Header(criticas: Int = 0) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -125,7 +142,7 @@ fun Header() {
             modifier = Modifier.weight(1f)
         )
         Text(
-            "4 CRÍTICAS",
+            "$criticas CRÍTICAS",
             color = Prioridad.CRITICA.fg,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
