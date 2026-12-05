@@ -50,19 +50,19 @@ val solicitudes = listOf(
     Solicitud(
         "SOL-104", "Rescate", "Calle 45 # 12-88", 3, Prioridad.CRITICA, "Pendiente",
         descripcion = "Extracción de escombros y atención por colapso de pared interna.",
-        coordenadas = "4.6097, -74.0817"
+        coordenadas = "8.2385, -73.3570"
     ),
     Solicitud(
         "SOL-105", "Médica", "Av. Central #89", 1, Prioridad.CRITICA, "Pendiente",
-        descripcion = "Atención médica urgente.", coordenadas = "4.6100, -74.0800"
+        descripcion = "Atención médica urgente.", coordenadas = "8.2392, -73.3552"
     ),
     Solicitud(
         "SOL-102", "Evacuación", "Carrera 10 # 34", 5, Prioridad.ALTA, "En Proceso",
-        descripcion = "Evacuación de familias de zona de riesgo.", coordenadas = "4.6050, -74.0750"
+        descripcion = "Evacuación de familias de zona de riesgo.", coordenadas = "8.2360, -73.3580"
     ),
     Solicitud(
         "SOL-099", "Víveres", "Diagonal 4 # 12", 2, Prioridad.MEDIA, "En Proceso",
-        descripcion = "Entrega de alimentos y agua.", coordenadas = "4.6000, -74.0700"
+        descripcion = "Entrega de alimentos y agua.", coordenadas = "8.2375, -73.3535"
     )
 )
 

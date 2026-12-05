@@ -1,9 +1,18 @@
 package com.sudo.sentir.ui.mapa
 
 import android.Manifest
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Paint
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -20,17 +30,17 @@ import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.BitmapDescriptor
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.Dash
-import com.google.android.gms.maps.model.Gap
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
+import com.google.maps.android.compose.Circle
 import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.GoogleMapComposable
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.Polygon
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberMarkerState
 import com.sudo.sentir.ui.solicitudes.BarraNavegacion
@@ -203,6 +213,16 @@ private fun MapaGoogle(
         }
     }
 
+    // Reloj de la animación: va de 0 a 1 en bucle. Se pasa como State (sin leerlo aquí)
+    // para que solo se redibujen las ondas y no toda la pantalla.
+    val transicion = rememberInfiniteTransition(label = "pulso")
+    val fase = transicion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(3000, easing = LinearEasing), RepeatMode.Restart),
+        label = "fase"
+    )
+
     // Sin mapId a propósito: así se usa el SKU gratuito (Mobile Native)
     GoogleMap(
         modifier = modifier,
@@ -217,35 +237,21 @@ private fun MapaGoogle(
         // Deja libre el logo de Google para que no lo tape la tarjeta inferior
         contentPadding = PaddingValues(bottom = 90.dp)
     ) {
-        // Zona afectada: rectángulo alrededor de las solicitudes críticas
-        val criticas = conPunto.filter { it.first.prioridad == Prioridad.CRITICA }.map { it.second }
-        if (criticas.isNotEmpty()) {
-            val margen = 0.0015   // ~160 m
-            val sur = criticas.minOf { it.latitude } - margen
-            val norte = criticas.maxOf { it.latitude } + margen
-            val oeste = criticas.minOf { it.longitude } - margen
-            val este = criticas.maxOf { it.longitude } + margen
-            Polygon(
-                points = listOf(
-                    LatLng(norte, oeste), LatLng(norte, este),
-                    LatLng(sur, este), LatLng(sur, oeste)
-                ),
-                fillColor = ZoneFill,
-                strokeColor = ZoneLine,
-                strokeWidth = 4f,
-                strokePattern = listOf(Dash(20f), Gap(12f))
+
+        // Ondas animadas en cada lugar de emergencia
+        conPunto.forEach { (s, pos) ->
+            PulsoEmergencia(
+                centro = pos,
+                color = s.prioridad.fg,
+                radioMaxM = s.prioridad.radioPulso(),
+                fase = fase
             )
         }
 
-        // Una marca por solicitud; tocar su globo abre el detalle
-        conPunto.forEach { (s, pos) ->
-            Marker(
-                state = rememberMarkerState(key = s.codigo, position = pos),
-                title = "#${s.codigo} ${s.tipo}",
-                snippet = "${s.direccion} • Toca para ver detalle",
-                icon = BitmapDescriptorFactory.defaultMarker(s.prioridad.hue()),
-                onInfoWindowClick = { onSolicitudClick(s.codigo) }
-            )
+        // Punto central de cada emergencia; tocar su globo abre el detalle
+        // (los iconos se crean aquí porque el mapa ya está inicializado)
+        val iconos = remember {
+            Prioridad.entries.associateWith { it.iconoPunto(context) }
         }
 
         // Mi unidad de ejemplo: solo se muestra si no hay ubicación real
@@ -263,6 +269,65 @@ private fun MapaGoogle(
             state = rememberMarkerState(key = "puesto", position = PuestoAtencion),
             title = "Pt. Atención 1",
             icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
+        )
+    }
+}
+
+// ---------- Ondas de emergencia ----------
+private const val ONDAS = 3          // cuántas ondas hay a la vez
+private const val PASOS = 60         // fotogramas por ciclo (menos = más liviano)
+
+/** Tamaño máximo de la onda en metros, según la prioridad. */
+private fun Prioridad.radioPulso(): Double = when (this) {
+    Prioridad.CRITICA -> 180.0
+    Prioridad.ALTA -> 130.0
+    Prioridad.MEDIA -> 90.0
+}
+
+/** Punto central: círculo de color con borde blanco, dibujado por código. */
+private fun Prioridad.iconoPunto(context: Context): BitmapDescriptor {
+    val dp = context.resources.displayMetrics.density
+    val diametroDp = when (this) {
+        Prioridad.CRITICA -> 20
+        Prioridad.ALTA -> 16
+        Prioridad.MEDIA -> 13
+    }
+    val px = (diametroDp * dp).toInt()
+    val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+    val lienzo = android.graphics.Canvas(bitmap)
+    val pincel = Paint(Paint.ANTI_ALIAS_FLAG)
+    pincel.color = android.graphics.Color.WHITE
+    lienzo.drawCircle(px / 2f, px / 2f, px / 2f, pincel)
+    pincel.color = fg.toArgb()
+    lienzo.drawCircle(px / 2f, px / 2f, px / 2f - 2 * dp, pincel)
+    return BitmapDescriptorFactory.fromBitmap(bitmap)
+}
+
+/**
+ * Ondas que nacen en el centro, crecen y se desvanecen.
+ * Cada onda va desfasada de las otras para dar efecto continuo.
+ */
+@Composable
+@GoogleMapComposable
+private fun PulsoEmergencia(
+    centro: LatLng,
+    color: Color,
+    radioMaxM: Double,
+    fase: State<Float>
+) {
+    // Solo se redibuja cuando cambia el fotograma, no en cada instante
+    val paso by remember(fase) { derivedStateOf { (fase.value * PASOS).toInt() } }
+    val f = paso / PASOS.toFloat()
+
+    repeat(ONDAS) { k ->
+        val p = (f + k / ONDAS.toFloat()) % 1f   // progreso de esta onda: 0 → 1
+        Circle(
+            center = centro,
+            radius = radioMaxM * (0.1 + 0.9 * p),
+            fillColor = color.copy(alpha = 0.35f * (1f - p)),
+            strokeColor = color.copy(alpha = 0.8f * (1f - p)),
+            strokeWidth = 3f,
+            zIndex = 0f
         )
     }
 }
