@@ -1,30 +1,38 @@
 package com.sudo.sentir.ui.mapa
 
-import androidx.compose.foundation.Canvas
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.Dash
+import com.google.android.gms.maps.model.Gap
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.Polygon
+import com.google.maps.android.compose.rememberCameraPositionState
+import com.google.maps.android.compose.rememberMarkerState
 import com.sudo.sentir.ui.solicitudes.BarraNavegacion
 import com.sudo.sentir.ui.solicitudes.Fondo
 import com.sudo.sentir.ui.solicitudes.HeaderColor
@@ -34,48 +42,31 @@ import com.sudo.sentir.ui.solicitudes.Texto
 import com.sudo.sentir.ui.solicitudes.TextoSuave
 import com.sudo.sentir.ui.solicitudes.solicitudes
 
-// ---------- Colores propios del mapa ----------
-private val MapBg = Color(0xFFE3E8F0)
-private val Street = Color(0xFFD0D7E2)
+// ---------- Colores de la zona afectada ----------
 private val ZoneFill = Color(0x33E53935)
 private val ZoneLine = Color(0xFFD32F2F)
-private val PuestoColor = Color(0xFF2E9E4F)
-private val UnidadColor = Color(0xFF2962FF)
 
 // ---------- Coordenadas ----------
-private data class PuntoMapa(val lat: Double, val lng: Double)
 
-/** Convierte "4.6097, -74.0817" en un punto. Devuelve null si el texto no es válido. */
-private fun Solicitud.punto(): PuntoMapa? {
+/** Convierte "8.2385, -73.3570" en LatLng. Devuelve null si el texto no es válido. */
+private fun Solicitud.latLng(): LatLng? {
     val partes = coordenadas.split(",").map { it.trim().toDoubleOrNull() }
     val lat = partes.getOrNull(0)
     val lng = partes.getOrNull(1)
-    return if (partes.size == 2 && lat != null && lng != null) PuntoMapa(lat, lng) else null
+    return if (partes.size == 2 && lat != null && lng != null) LatLng(lat, lng) else null
 }
 
+// Ocaña, Norte de Santander
+private val CentroOcana = LatLng(8.2370, -73.3560)
+
 // TODO: reemplazar por la ubicación GPS real y los puestos reales
-private val MiUnidad = PuntoMapa(4.6020, -74.0830)
-private val PuestoAtencion = PuntoMapa(4.6110, -74.0840)
+private val MiUnidad = LatLng(8.2340, -73.3565)
+private val PuestoAtencion = LatLng(8.2405, -73.3585)
 
-/** Devuelve una función que traduce lat/lng a píxeles dentro del Canvas. */
-private fun proyectar(
-    puntos: List<PuntoMapa>,
-    ancho: Float,
-    alto: Float,
-    margen: Float
-): (PuntoMapa) -> Offset {
-    val minLat = puntos.minOf { it.lat }
-    val maxLat = puntos.maxOf { it.lat }
-    val minLng = puntos.minOf { it.lng }
-    val maxLng = puntos.maxOf { it.lng }
-    val rangoLat = (maxLat - minLat).takeIf { it > 1e-9 } ?: 1.0
-    val rangoLng = (maxLng - minLng).takeIf { it > 1e-9 } ?: 1.0
-
-    return { p ->
-        val fx = ((p.lng - minLng) / rangoLng).toFloat()
-        val fy = 1f - ((p.lat - minLat) / rangoLat).toFloat()   // el norte va arriba
-        Offset(margen + fx * (ancho - 2 * margen), margen + fy * (alto - 2 * margen))
-    }
+private fun Prioridad.hue(): Float = when (this) {
+    Prioridad.CRITICA -> BitmapDescriptorFactory.HUE_RED
+    Prioridad.ALTA -> BitmapDescriptorFactory.HUE_ORANGE
+    Prioridad.MEDIA -> BitmapDescriptorFactory.HUE_YELLOW
 }
 
 // ---------- Pantalla ----------
@@ -95,7 +86,7 @@ fun MapaEmergenciasScreen(
                 .padding(padding)
                 .fillMaxSize()
         ) {
-            MapaCanvas(
+            MapaGoogle(
                 lista = lista,
                 onSolicitudClick = onSolicitudClick,
                 modifier = Modifier.fillMaxSize()
@@ -134,107 +125,146 @@ private fun MapaHeader() {
     }
 }
 
-// ---------- Mapa ----------
+// ---------- Mapa real (Google Maps) ----------
 @Composable
-private fun MapaCanvas(
+private fun MapaGoogle(
     lista: List<Solicitud>,
     onSolicitudClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val measurer = rememberTextMeasurer()
+    val context = LocalContext.current
+    val clienteUbicacion = remember { LocationServices.getFusedLocationProviderClient(context) }
+
+    fun permisoConcedido() =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED
+
+    var tienePermiso by remember { mutableStateOf(permisoConcedido()) }
+    var miUbicacion by remember { mutableStateOf<LatLng?>(null) }
+    var yaCentrado by remember { mutableStateOf(false) }
+
+    // Pide el permiso de ubicación al abrir el mapa (si aún no lo tiene)
+    val lanzador = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { resultado -> tienePermiso = resultado.values.any { it } }
+
+    LaunchedEffect(Unit) {
+        if (!tienePermiso) {
+            lanzador.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            )
+        }
+    }
+
+    // Con permiso, obtiene la ubicación actual del dispositivo
+    LaunchedEffect(tienePermiso) {
+        if (tienePermiso) {
+            try {
+                clienteUbicacion.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                    .addOnSuccessListener { loc ->
+                        if (loc != null) miUbicacion = LatLng(loc.latitude, loc.longitude)
+                    }
+            } catch (e: SecurityException) {
+                // El permiso se revocó justo ahora; no hacemos nada
+            }
+        }
+    }
 
     // Solo las solicitudes con coordenadas válidas
-    val conPunto = remember(lista) { lista.mapNotNull { s -> s.punto()?.let { s to it } } }
-    val todos = remember(conPunto) { conPunto.map { it.second } + MiUnidad + PuestoAtencion }
+    val conPunto = remember(lista) { lista.mapNotNull { s -> s.latLng()?.let { s to it } } }
 
-    Canvas(
-        modifier
-            .background(MapBg)
-            .pointerInput(conPunto) {
-                // Tocar un marcador abre el detalle de esa solicitud
-                detectTapGestures { toque ->
-                    val aPixel = proyectar(todos, size.width.toFloat(), size.height.toFloat(), 56.dp.toPx())
-                    val cercano = conPunto.minByOrNull { (_, p) -> (aPixel(p) - toque).getDistance() }
-                    if (cercano != null && (aPixel(cercano.second) - toque).getDistance() < 32.dp.toPx()) {
-                        onSolicitudClick(cercano.first.codigo)
-                    }
-                }
-            }
-    ) {
-        val w = size.width
-        val h = size.height
-        val aPixel = proyectar(todos, w, h, 56.dp.toPx())
-
-        // Calles de fondo
-        listOf(0.18f, 0.60f, 0.88f).forEach { x ->
-            drawLine(Street, Offset(w * x, 0f), Offset(w * x, h), strokeWidth = 8.dp.toPx())
-        }
-        listOf(0.18f, 0.40f, 0.78f).forEach { y ->
-            drawLine(Street, Offset(0f, h * y), Offset(w, h * y), strokeWidth = 8.dp.toPx())
-        }
-
-        // Zona afectada: rectángulo alrededor de las solicitudes críticas
-        val criticas = conPunto.filter { it.first.prioridad == Prioridad.CRITICA }.map { aPixel(it.second) }
-        if (criticas.isNotEmpty()) {
-            val pad = 48.dp.toPx()
-            val izq = criticas.minOf { it.x } - pad
-            val der = criticas.maxOf { it.x } + pad
-            val arr = criticas.minOf { it.y } - pad
-            val aba = criticas.maxOf { it.y } + pad
-            val zona = Path().apply {
-                moveTo(izq, arr); lineTo(der, arr); lineTo(der, aba); lineTo(izq, aba); close()
-            }
-            drawPath(zona, ZoneFill)
-            drawPath(
-                zona, ZoneLine,
-                style = Stroke(
-                    width = 2.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
-                )
-            )
-            etiqueta(measurer, "ZONA AFECTADA", Offset(izq + 8.dp.toPx(), arr + 8.dp.toPx()), ZoneLine)
-        }
-
-        // Puesto de atención (cuadrado verde)
-        val puesto = aPixel(PuestoAtencion)
-        drawRoundRect(
-            PuestoColor,
-            topLeft = puesto - Offset(7.dp.toPx(), 7.dp.toPx()),
-            size = Size(14.dp.toPx(), 14.dp.toPx()),
-            cornerRadius = CornerRadius(3.dp.toPx())
-        )
-        etiqueta(measurer, "Pt. Atención 1", puesto + Offset(12.dp.toPx(), -6.dp.toPx()), PuestoColor)
-
-        // Una marca por solicitud, según su prioridad
-        conPunto.forEach { (s, p) ->
-            val centro = aPixel(p)
-            val radio = when (s.prioridad) {
-                Prioridad.CRITICA -> 11.dp
-                Prioridad.ALTA -> 8.dp
-                Prioridad.MEDIA -> 6.dp
-            }.toPx()
-            drawCircle(s.prioridad.fg, radius = radio, center = centro)
-            etiqueta(measurer, "#${s.codigo}", centro + Offset(radio + 4.dp.toPx(), -6.dp.toPx()), s.prioridad.fg)
-        }
-
-        // Mi unidad (triángulo azul)
-        val u = aPixel(MiUnidad)
-        val triangulo = Path().apply {
-            moveTo(u.x, u.y - 10.dp.toPx())
-            lineTo(u.x + 10.dp.toPx(), u.y + 8.dp.toPx())
-            lineTo(u.x - 10.dp.toPx(), u.y + 8.dp.toPx())
-            close()
-        }
-        drawPath(triangulo, UnidadColor)
-        etiqueta(measurer, "Mi Unidad (Alfa-1)", u + Offset(16.dp.toPx(), -4.dp.toPx()), UnidadColor)
+    val camara = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(CentroOcana, 15f)
     }
-}
+    var mapaListo by remember { mutableStateOf(false) }
 
-private fun DrawScope.etiqueta(measurer: TextMeasurer, texto: String, posicion: Offset, color: Color) {
-    drawText(
-        measurer, texto, posicion,
-        style = TextStyle(color = color, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-    )
+    // Vista inicial: encuadra todos los puntos (si aún no se centró en el usuario)
+    LaunchedEffect(conPunto, mapaListo) {
+        if (mapaListo && conPunto.isNotEmpty() && !yaCentrado) {
+            val limites = LatLngBounds.builder().apply {
+                conPunto.forEach { include(it.second) }
+                if (miUbicacion == null) {
+                    include(MiUnidad)
+                    include(PuestoAtencion)
+                }
+            }.build()
+            camara.animate(CameraUpdateFactory.newLatLngBounds(limites, 120))
+        }
+    }
+
+    // Cuando llega la ubicación real, hace zoom hacia ella (una sola vez)
+    LaunchedEffect(miUbicacion, mapaListo) {
+        val u = miUbicacion
+        if (u != null && mapaListo && !yaCentrado) {
+            yaCentrado = true
+            camara.animate(CameraUpdateFactory.newLatLngZoom(u, 16f))
+        }
+    }
+
+    // Sin mapId a propósito: así se usa el SKU gratuito (Mobile Native)
+    GoogleMap(
+        modifier = modifier,
+        cameraPositionState = camara,
+        onMapLoaded = { mapaListo = true },
+        // El punto azul se actualiza solo y el botón nativo vuelve a centrar en ti
+        properties = MapProperties(isMyLocationEnabled = tienePermiso),
+        uiSettings = MapUiSettings(
+            zoomControlsEnabled = false,
+            myLocationButtonEnabled = tienePermiso
+        ),
+        // Deja libre el logo de Google para que no lo tape la tarjeta inferior
+        contentPadding = PaddingValues(bottom = 90.dp)
+    ) {
+        // Zona afectada: rectángulo alrededor de las solicitudes críticas
+        val criticas = conPunto.filter { it.first.prioridad == Prioridad.CRITICA }.map { it.second }
+        if (criticas.isNotEmpty()) {
+            val margen = 0.0015   // ~160 m
+            val sur = criticas.minOf { it.latitude } - margen
+            val norte = criticas.maxOf { it.latitude } + margen
+            val oeste = criticas.minOf { it.longitude } - margen
+            val este = criticas.maxOf { it.longitude } + margen
+            Polygon(
+                points = listOf(
+                    LatLng(norte, oeste), LatLng(norte, este),
+                    LatLng(sur, este), LatLng(sur, oeste)
+                ),
+                fillColor = ZoneFill,
+                strokeColor = ZoneLine,
+                strokeWidth = 4f,
+                strokePattern = listOf(Dash(20f), Gap(12f))
+            )
+        }
+
+        // Una marca por solicitud; tocar su globo abre el detalle
+        conPunto.forEach { (s, pos) ->
+            Marker(
+                state = rememberMarkerState(key = s.codigo, position = pos),
+                title = "#${s.codigo} ${s.tipo}",
+                snippet = "${s.direccion} • Toca para ver detalle",
+                icon = BitmapDescriptorFactory.defaultMarker(s.prioridad.hue()),
+                onInfoWindowClick = { onSolicitudClick(s.codigo) }
+            )
+        }
+
+        // Mi unidad de ejemplo: solo se muestra si no hay ubicación real
+        // (con ubicación, tu posición es el punto azul)
+        if (miUbicacion == null) {
+            Marker(
+                state = rememberMarkerState(key = "unidad", position = MiUnidad),
+                title = "Mi Unidad (Alfa-1)",
+                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE)
+            )
+        }
+
+        // Puesto de atención
+        Marker(
+            state = rememberMarkerState(key = "puesto", position = PuestoAtencion),
+            title = "Pt. Atención 1",
+            icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
+        )
+    }
 }
 
 // ---------- Tarjeta inferior ----------
