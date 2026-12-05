@@ -34,7 +34,7 @@ import com.sudo.sentir.ui.solicitudes.Solicitud
 import com.sudo.sentir.ui.solicitudes.TextoSuave
 
 @Composable
-fun DetalleSolicitudScreen(s: Solicitud, onBack: () -> Unit,onActualizar: ()->Unit) {
+fun DetalleSolicitudScreen( s: Solicitud, onBack: () -> Unit, onActualizar: () -> Unit, onTrazarRuta: () -> Unit) {
     Scaffold (
         containerColor = Color(0xFFF8FAFC),
         topBar = {
@@ -86,7 +86,7 @@ fun DetalleSolicitudScreen(s: Solicitud, onBack: () -> Unit,onActualizar: ()->Un
                 }
 
                 Button(
-                    onClick = { /* abrir mapa/navegación */ },
+                    onClick = onTrazarRuta,
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
                     modifier = Modifier

@@ -16,6 +16,7 @@ import com.sudo.sentir.ui.detalleSolicitud.DetalleSolicitudScreen
 import com.sudo.sentir.ui.solicitudes.solicitudes
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sudo.sentir.ui.mapa.MapaEmergenciasScreen
+import com.sudo.sentir.ui.navegacion.NavegacionScreen
 import com.sudo.sentir.ui.solicitudes.SolicitudesViewModel
 
 class MainActivity : ComponentActivity() {
@@ -55,13 +56,25 @@ class MainActivity : ComponentActivity() {
                             onTabSelected = irA
                         )
                     }
+
                     composable("detalle/{codigo}") { entry ->
                         val codigo = entry.arguments?.getString("codigo")
                         val s = solicitudes.first { it.codigo == codigo }
                         DetalleSolicitudScreen(
                             s = s,
                             onBack = { nav.popBackStack() },
-                            onActualizar = { nav.navigate("personas/${s.codigo}") }
+                            onActualizar = { nav.navigate("personas/${s.codigo}") },
+                            onTrazarRuta = { nav.navigate("navegacion/${s.codigo}") }
+                        )
+                    }
+
+                    composable("navegacion/{codigo}") { entry ->
+                        val codigo = entry.arguments?.getString("codigo")!!
+                        val s = solicitudes.first { it.codigo == codigo }
+                        NavegacionScreen(
+                            s = s,
+                            onArribo = { nav.navigate("personas/$codigo") },
+                            onTabSelected = irA
                         )
                     }
 
