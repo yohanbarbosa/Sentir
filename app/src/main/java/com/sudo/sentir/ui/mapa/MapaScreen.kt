@@ -58,7 +58,7 @@ import com.sudo.sentir.ui.solicitudes.solicitudes
 // ---------- Coordenadas ----------
 
 /** Convierte "8.2385, -73.3570" en LatLng. Devuelve null si el texto no es válido. */
-private fun Solicitud.latLng(): LatLng? {
+fun Solicitud.latLng(): LatLng? {
     val partes = coordenadas.split(",").map { it.trim().toDoubleOrNull() }
     val lat = partes.getOrNull(0)
     val lng = partes.getOrNull(1)
