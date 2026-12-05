@@ -20,6 +20,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -52,9 +53,7 @@ import com.sudo.sentir.ui.solicitudes.Texto
 import com.sudo.sentir.ui.solicitudes.TextoSuave
 import com.sudo.sentir.ui.solicitudes.solicitudes
 
-// ---------- Colores de la zona afectada ----------
-private val ZoneFill = Color(0x33E53935)
-private val ZoneLine = Color(0xFFD32F2F)
+
 
 // ---------- Coordenadas ----------
 
@@ -254,28 +253,26 @@ private fun MapaGoogle(
             Prioridad.entries.associateWith { it.iconoPunto(context) }
         }
 
-        // Mi unidad de ejemplo: solo se muestra si no hay ubicación real
-        // (con ubicación, tu posición es el punto azul)
-        if (miUbicacion == null) {
+// Punto central de cada emergencia; al tocarlo abre el detalle
+        conPunto.forEach { (s, pos) ->
             Marker(
-                state = rememberMarkerState(key = "unidad", position = MiUnidad),
-                title = "Mi Unidad (Alfa-1)",
-                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE)
+                state = rememberMarkerState(key = s.codigo, position = pos),
+                icon = iconos.getValue(s.prioridad),
+                anchor = Offset(0.5f, 0.5f),
+                zIndex = 1f,
+                onClick = {
+                    onSolicitudClick(s.codigo)
+                    true   // true = toque manejado, no muestra globo
+                }
             )
         }
 
-        // Puesto de atención
-        Marker(
-            state = rememberMarkerState(key = "puesto", position = PuestoAtencion),
-            title = "Pt. Atención 1",
-            icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
-        )
     }
 }
 
 // ---------- Ondas de emergencia ----------
 private const val ONDAS = 3          // cuántas ondas hay a la vez
-private const val PASOS = 60         // fotogramas por ciclo (menos = más liviano)
+private const val PASOS = 12         // fotogramas por ciclo (menos = más liviano)
 
 /** Tamaño máximo de la onda en metros, según la prioridad. */
 private fun Prioridad.radioPulso(): Double = when (this) {

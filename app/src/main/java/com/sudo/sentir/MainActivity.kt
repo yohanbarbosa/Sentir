@@ -50,9 +50,11 @@ class MainActivity : ComponentActivity() {
                     }
 
                     composable("mapa") {
-                        MapaEmergenciasScreen(onTabSelected = irA)
+                        MapaEmergenciasScreen(
+                            onSolicitudClick = { codigo -> nav.navigate("detalle/$codigo") },
+                            onTabSelected = irA
+                        )
                     }
-
                     composable("detalle/{codigo}") { entry ->
                         val codigo = entry.arguments?.getString("codigo")
                         val s = solicitudes.first { it.codigo == codigo }
