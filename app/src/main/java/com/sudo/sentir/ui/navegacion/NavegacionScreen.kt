@@ -25,7 +25,7 @@ import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.compose.*
-import com.sudo.sentir.ui.mapa.latLng
+import com.sudo.sentir.ui.mapaScreen.latLng
 import com.sudo.sentir.ui.solicitudes.BarraNavegacion
 import com.sudo.sentir.ui.solicitudes.Solicitud
 import com.sudo.sentir.ui.solicitudes.Texto

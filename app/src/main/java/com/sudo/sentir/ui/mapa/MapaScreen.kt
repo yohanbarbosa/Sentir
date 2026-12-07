@@ -1,4 +1,4 @@
-package com.sudo.sentir.ui.mapa
+package com.sudo.sentir.ui.mapaScreen
 
 import android.Manifest
 import android.content.Context
