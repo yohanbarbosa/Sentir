@@ -61,9 +61,14 @@ class SolicitudesViewModel : ViewModel() {
         }
     }
 
+    /** Código de la solicitud que se está atendiendo; null si no hay ninguna. */
+    var solicitudActiva by mutableStateOf<String?>(null); private set
+
     fun marcarEnProceso(id: String) {
-        inicios[id] = System.currentTimeMillis()
         val actual = _ui.value.lista.firstOrNull { it.codigo == id } ?: return
+        if (actual.estado == "Atendida") return    // una atendida no se vuelve a abrir
+        solicitudActiva = id
+        inicios.getOrPut(id) { System.currentTimeMillis() }
         if (actual.estado != "Pendiente") return   // ya está en proceso o atendida
 
         // Cambio inmediato en la UI
@@ -164,6 +169,7 @@ class SolicitudesViewModel : ViewModel() {
                     ?.let { minutosCierre[codigo] = it.toInt() }
                 cargar()          // refresca la lista: la solicitud ya aparece como Atendida
                 onListo()
+                if (solicitudActiva == codigo) solicitudActiva = null
             } catch (e: Exception) {
                 Log.e("API", "Error cerrando solicitud", e)
                 errorPersonas = "No se pudo finalizar la solicitud"
