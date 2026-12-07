@@ -109,9 +109,11 @@ class SolicitudesViewModel : ViewModel() {
             cargandoPersonas = true
             errorPersonas = null
             try {
-                val json = ApiClient.api.afectados(codigo)
-                Log.d("API", "afectados($codigo): $json")
-                val nuevas = json.toPersonas(codigo)
+                val r = ApiClient.api.afectados(codigo)
+                Log.d("API", "afectados($codigo): ${r.total} personas")
+                val nuevas = r.data
+                    .map { it.toModel() }
+                    .sortedBy { it.nombre.filter(Char::isDigit).toIntOrNull() ?: Int.MAX_VALUE }
                 if (nuevas.isEmpty()) errorPersonas = "La solicitud no tiene personas registradas"
                 lista.addAll(nuevas)
             } catch (e: Exception) {
