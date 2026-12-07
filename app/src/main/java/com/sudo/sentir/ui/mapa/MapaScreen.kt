@@ -102,9 +102,12 @@ fun MapaEmergenciasScreen(
             )
 
             val criticas = lista.count { it.prioridad == Prioridad.CRITICA }
+            val altas = lista.count { it.prioridad == Prioridad.ALTA }
+            val medias = lista.count { it.prioridad == Prioridad.MEDIA }
+
             ZonaInfoCard(
-                titulo = "Zona Delimitada: Riesgo Inundación",
-                detalle = "$criticas críticas • ${lista.size} solicitudes activas • Puesto médico a 500m",
+                titulo = "Zonas De Riesgos",
+                detalle = "críticas $criticas • altas $altas  • medias $medias",
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(12.dp)

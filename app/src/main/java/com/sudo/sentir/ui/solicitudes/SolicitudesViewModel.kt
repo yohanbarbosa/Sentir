@@ -47,10 +47,14 @@ class SolicitudesViewModel : ViewModel() {
             _ui.update { it.copy(cargando = true, error = null) }
             try {
                 val r = ApiClient.api.solicitudes()
+                val activas = r.data
+                    .map { d -> d.toModel() }
+                    .filterNot { it.esAtendida() }
+
                 _ui.update {
                     it.copy(
-                        lista = r.data.map { d -> d.toModel() },
-                        resumen = r.resumenPrioridades,
+                        lista = activas,
+                        resumen = activas.toResumen(r.resumenPrioridades),
                         cargando = false
                     )
                 }
@@ -184,4 +188,13 @@ class SolicitudesViewModel : ViewModel() {
         val inicio = inicios[codigo] ?: return 0        // respaldo local
         return ((System.currentTimeMillis() - inicio) / 60_000).toInt().coerceAtLeast(1)
     }
+
+    private fun Solicitud.esAtendida() =
+        estado.equals("Atendida", ignoreCase = true)
+
+    private fun List<Solicitud>.toResumen(base: ResumenPrioridadesDto) = base.copy(
+        critica = count { it.prioridad == Prioridad.CRITICA },
+        alta = count { it.prioridad == Prioridad.ALTA },
+        media = count { it.prioridad == Prioridad.MEDIA }
+    )
 }
