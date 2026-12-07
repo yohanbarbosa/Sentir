@@ -35,7 +35,7 @@ interface SentirApi {
     suspend fun detalle(@Path("id") id: String): JsonElement
 
     @GET("api/v1/solicitudes/{id}/afectados")
-    suspend fun afectados(@Path("id") id: String): JsonElement
+    suspend fun afectados(@Path("id") id: String): ListaAfectadosResponse
 
     @POST("api/v1/solicitudes/{id}/cierre")
     suspend fun cerrar(@Path("id") id: String): JsonElement

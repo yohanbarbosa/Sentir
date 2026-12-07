@@ -2,6 +2,8 @@ package com.sudo.sentir.data
 
 import com.sudo.sentir.ui.solicitudes.Prioridad
 import com.sudo.sentir.ui.solicitudes.Solicitud
+import com.sudo.sentir.ui.Personas.EstadoPersona
+import com.sudo.sentir.ui.Personas.Persona
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -45,6 +47,37 @@ data class ListaSolicitudesResponse(
     val estado: String,                                               // Herida | Estable | Evacuada | Atendida
     val observacionTecnica: String? = null
 )
+
+@Serializable
+data class AfectadoDto(
+    val id: String,
+    val nombre: String? = null,
+    val alias: String? = null,
+    val genero: String? = null,
+    val edadAprox: Int? = null,
+    val estado: String = "Herida",
+    val observacion: String? = null,
+    val observacionTecnica: String? = null
+)
+
+@Serializable
+data class ListaAfectadosResponse(
+    val ok: Boolean = true,
+    val total: Int = 0,
+    val data: List<AfectadoDto> = emptyList()
+)
+
+fun AfectadoDto.toModel() = Persona(
+    id = id,
+    nombre = nombre ?: alias ?: "Persona",
+    detalle = genero ?: "",
+    edad = edadAprox?.let { "$it años" } ?: "Edad no registrada",
+    estado = EstadoPersona.entries
+        .firstOrNull { it.label.equals(estado, ignoreCase = true) }
+        ?: EstadoPersona.HERIDA,
+    observacion = observacionTecnica ?: observacion ?: ""
+)
+
 
 // De la API a tu modelo
 fun SolicitudDto.toModel() = Solicitud(

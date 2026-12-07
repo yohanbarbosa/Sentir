@@ -32,12 +32,15 @@ private fun JsonObject.texto(vararg claves: String): String? =
 fun JsonElement.toPersonas(codigo: String): List<Persona> =
     filas().mapIndexed { i, o ->
         val estadoTxt = o.texto("estado", "estadoTriaje")
+        val edadTxt = o.texto("edad")
+
         Persona(
             id = o.texto("id", "idAfectado") ?: "PER-${codigo.removePrefix("SOL-")}-${i + 1}",
             nombre = o.texto("nombre", "nombreCompleto") ?: "Persona #${i + 1}",
-            detalle = o.texto("detalle", "edad", "descripcion")
+            edad = edadTxt
                 ?.let { if (it.all(Char::isDigit)) "$it años" else it }
                 ?: "Edad no registrada",
+            detalle = o.texto("detalle", "descripcion") ?: "",
             estado = EstadoPersona.entries
                 .firstOrNull { it.label.equals(estadoTxt, ignoreCase = true) }
                 ?: EstadoPersona.HERIDA,

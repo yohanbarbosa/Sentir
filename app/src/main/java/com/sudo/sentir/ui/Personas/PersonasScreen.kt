@@ -42,6 +42,7 @@ data class Persona(
     val id: String,
     val nombre: String,
     val detalle: String,
+    val edad : String,
     val estado: EstadoPersona,
     val observacion: String = ""
 )
@@ -208,7 +209,9 @@ fun TarjetaPersona(persona: Persona, seleccionada: Boolean, onClick: () -> Unit)
             )
         }
         Text(
-            persona.detalle + if (seleccionada) " • Seleccionado" else "",
+            listOf(persona.detalle, persona.edad)
+                .filter { it.isNotBlank() }
+                .joinToString(" • ") + if (seleccionada) " • Seleccionado" else "",
             color = TextoSuave,
             fontSize = 12.sp
         )
