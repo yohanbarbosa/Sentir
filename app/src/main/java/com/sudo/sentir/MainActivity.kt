@@ -128,12 +128,13 @@ class MainActivity : ComponentActivity() {
 
                     composable("cierre/{codigo}") { entry ->
                         val codigo = entry.arguments?.getString("codigo") ?: return@composable
-                        val s = ui.lista.firstOrNull { it.codigo == codigo } ?: return@composable
                         CierreScreen(
                             codigoSolicitud = codigo,
-                            personas = vm.personasDe(s),
+                            personas = vm.personasDe(codigo),
                             minutos = vm.minutosRespuesta(codigo),
                             onVolver = {
+                                vm.terminarSolicitudActiva()
+                                vm.cargar()   // al salir ya se puede refrescar: la atendida deja de listarse
                                 nav.navigate("lista") { popUpTo("lista") { inclusive = true } }
                             },
                             onTabSelected = irA

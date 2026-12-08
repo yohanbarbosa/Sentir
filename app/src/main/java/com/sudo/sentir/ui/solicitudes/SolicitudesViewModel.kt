@@ -106,8 +106,10 @@ class SolicitudesViewModel : ViewModel() {
     var errorPersonas by mutableStateOf<String?>(null); private set
 
     /** Devuelve la lista (vacía hasta que llegue de la API). */
-    fun personasDe(s: Solicitud): SnapshotStateList<Persona> =
-        personasPorSolicitud.getOrPut(s.codigo) { mutableStateListOf() }
+    fun personasDe(codigo: String): SnapshotStateList<Persona> =
+        personasPorSolicitud.getOrPut(codigo) { mutableStateListOf() }
+
+    fun personasDe(s: Solicitud) = personasDe(s.codigo)
 
     fun cargarPersonas(codigo: String) {
         val lista = personasPorSolicitud.getOrPut(codigo) { mutableStateListOf() }
@@ -171,9 +173,14 @@ class SolicitudesViewModel : ViewModel() {
                 Log.d("API", "cierre($codigo): $json")
                 json.buscarNumero("tiempoRespuestaMinutos", "tiempoTotalMinutos", "tiempoTotal", "minutos")
                     ?.let { minutosCierre[codigo] = it.toInt() }
-                cargar()          // refresca la lista: la solicitud ya aparece como Atendida
+
+                // Se refleja el cambio sin recargar: el servidor puede dejar de listar las atendidas
+                _ui.update { st ->
+                    st.copy(lista = st.lista.map {
+                        if (it.codigo == codigo) it.copy(estado = "Atendida") else it
+                    })
+                }
                 onListo()
-                if (solicitudActiva == codigo) solicitudActiva = null
             } catch (e: Exception) {
                 Log.e("API", "Error cerrando solicitud", e)
                 errorPersonas = "No se pudo finalizar la solicitud"
@@ -182,7 +189,6 @@ class SolicitudesViewModel : ViewModel() {
             }
         }
     }
-
     fun minutosRespuesta(codigo: String): Int {
         minutosCierre[codigo]?.let { return it }        // el calculado por el servidor
         val inicio = inicios[codigo] ?: return 0        // respaldo local
@@ -197,4 +203,6 @@ class SolicitudesViewModel : ViewModel() {
         alta = count { it.prioridad == Prioridad.ALTA },
         media = count { it.prioridad == Prioridad.MEDIA }
     )
+
+    fun terminarSolicitudActiva() { solicitudActiva = null }
 }
