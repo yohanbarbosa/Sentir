@@ -9,8 +9,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
 import com.sudo.sentir.ui.solicitudes.SolicitudesScreen
 import androidx.compose.runtime.getValue
-
-
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -20,7 +18,6 @@ import com.sudo.sentir.ui.comun.SinSolicitudScreen
 import com.sudo.sentir.ui.detalleSolicitud.DetalleSolicitudScreen
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sudo.sentir.ui.mapa.MapaEmergenciasScreen
-
 import com.sudo.sentir.ui.navegacion.NavegacionScreen
 import com.sudo.sentir.ui.solicitudes.SolicitudesViewModel
 

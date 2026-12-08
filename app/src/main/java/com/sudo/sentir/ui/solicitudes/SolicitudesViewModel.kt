@@ -1,9 +1,7 @@
 package com.sudo.sentir.ui.solicitudes
 
 import android.util.Log
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.compose.runtime.toMutableStateList
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.compose.runtime.getValue
@@ -12,14 +10,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.sudo.sentir.data.EstadoAfectadoDto
 import com.sudo.sentir.data.buscarNumero
-import com.sudo.sentir.data.toPersonas
-
-
 import com.sudo.sentir.data.ApiClient
 import com.sudo.sentir.data.CambioEstadoDto
 import com.sudo.sentir.data.ResumenPrioridadesDto
 import com.sudo.sentir.data.toModel
-import com.sudo.sentir.ui.Personas.EstadoPersona
 import com.sudo.sentir.ui.Personas.Persona
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
