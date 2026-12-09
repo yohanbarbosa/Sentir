@@ -18,8 +18,9 @@ import com.sudo.sentir.ui.comun.SinSolicitudScreen
 import com.sudo.sentir.ui.detalleSolicitud.DetalleSolicitudScreen
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sudo.sentir.ui.mapa.MapaEmergenciasScreen
+import com.sudo.sentir.ui.model.SolicitudesViewModel
 import com.sudo.sentir.ui.navegacion.NavegacionScreen
-import com.sudo.sentir.ui.solicitudes.SolicitudesViewModel
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

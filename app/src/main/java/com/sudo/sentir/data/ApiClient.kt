@@ -14,10 +14,10 @@ object ApiClient {
     private val json = Json { ignoreUnknownKeys = true }
 
     private val http = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)   // Vercel puede tardar en el primer arranque
+        .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .addInterceptor(HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY   // muestra el JSON en Logcat (quítalo en producción)
+            level = HttpLoggingInterceptor.Level.BODY
         })
         .build()
 

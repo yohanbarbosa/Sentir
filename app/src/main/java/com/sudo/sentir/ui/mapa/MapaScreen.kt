@@ -51,7 +51,7 @@ import com.sudo.sentir.ui.solicitudes.Prioridad
 import com.sudo.sentir.ui.solicitudes.Solicitud
 import com.sudo.sentir.ui.solicitudes.Texto
 import com.sudo.sentir.ui.solicitudes.TextoSuave
-import com.sudo.sentir.ui.solicitudes.solicitudes
+
 
 
 
@@ -81,7 +81,7 @@ private fun Prioridad.hue(): Float = when (this) {
 // ---------- Pantalla ----------
 @Composable
 fun MapaEmergenciasScreen(
-    lista: List<Solicitud> = solicitudes,
+    lista: List<Solicitud>,
     onSolicitudClick: (String) -> Unit = {},
     onTabSelected: (Int) -> Unit = {}
 ) {

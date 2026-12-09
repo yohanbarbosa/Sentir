@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sudo.sentir.ui.model.SolicitudesUi
 
 // ---------- Colores ----------
 val HeaderColor = Color(0xFF1E293B)
@@ -47,29 +48,7 @@ data class Solicitud(
     val sector: String = ""
 )
 
-// Pública (sin private) para que el NavHost y PantallaDetalle puedan usarla
-val solicitudes = listOf(
-    Solicitud(
-        "SOL-104", "Rescate", "Calle 45 # 12-88", 3, Prioridad.CRITICA, "Pendiente",
-        descripcion = "Extracción de escombros y atención por colapso de pared interna.",
-        coordenadas = "8.2385, -73.3570"
-    ),
-    Solicitud(
-        "SOL-105", "Médica", "Av. Central #89", 1, Prioridad.CRITICA, "Pendiente",
-        descripcion = "Atención médica urgente.", coordenadas = "8.2392, -73.3552"
-    ),
-    Solicitud(
-        "SOL-102", "Evacuación", "Carrera 10 # 34", 5, Prioridad.ALTA, "En Proceso",
-        descripcion = "Evacuación de familias de zona de riesgo.", coordenadas = "8.2360, -73.3580"
-    ),
-    Solicitud(
-        "SOL-099", "Víveres", "Diagonal 4 # 12", 2, Prioridad.MEDIA, "En Proceso",
-        descripcion = "Entrega de alimentos y agua.", coordenadas = "8.2375, -73.3535"
-    )
-)
-
 // ---------- Pantalla ----------
-
 @Composable
 fun SolicitudesScreen(
     ui: SolicitudesUi,

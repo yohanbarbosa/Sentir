@@ -1,4 +1,4 @@
-package com.sudo.sentir.ui.solicitudes
+package com.sudo.sentir.ui.model
 
 import android.util.Log
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -15,6 +15,8 @@ import com.sudo.sentir.data.CambioEstadoDto
 import com.sudo.sentir.data.ResumenPrioridadesDto
 import com.sudo.sentir.data.toModel
 import com.sudo.sentir.ui.Personas.Persona
+import com.sudo.sentir.ui.solicitudes.Prioridad
+import com.sudo.sentir.ui.solicitudes.Solicitud
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -34,7 +36,7 @@ class SolicitudesViewModel : ViewModel() {
     private val _ui = MutableStateFlow(SolicitudesUi())
     val ui: StateFlow<SolicitudesUi> = _ui
 
-    init { cargar() }   // debe ir después de declarar _ui
+    init { cargar() }
 
     fun cargar() {
         viewModelScope.launch {
@@ -64,12 +66,12 @@ class SolicitudesViewModel : ViewModel() {
 
     fun marcarEnProceso(id: String) {
         val actual = _ui.value.lista.firstOrNull { it.codigo == id } ?: return
-        if (actual.estado == "Atendida") return    // una atendida no se vuelve a abrir
+        if (actual.estado == "Atendida") return
         solicitudActiva = id
         inicios.getOrPut(id) { System.currentTimeMillis() }
-        if (actual.estado != "Pendiente") return   // ya está en proceso o atendida
+        if (actual.estado != "Pendiente") return
 
-        // Cambio inmediato en la UI
+        // Actualizar el estado de la solicitud en la pantalla solicitudes
         _ui.update { st ->
             st.copy(lista = st.lista.map {
                 if (it.codigo == id) it.copy(estado = "En Proceso") else it
@@ -135,7 +137,7 @@ class SolicitudesViewModel : ViewModel() {
         val idx = lista.indexOfFirst { it.id == persona.id }
         if (idx < 0) return
         val anterior = lista[idx]
-        lista[idx] = persona                      // se ve al instante
+        lista[idx] = persona
 
         viewModelScope.launch {
             ocupado = true
